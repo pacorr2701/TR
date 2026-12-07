@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trade Republic — Suivi Portefeuille</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#0b0c0e; --card:#141619; --border:#23262d; --text:#f4f4f5; --muted:#8e95a2; --green:#10b981; --red:#ef4444; --blue:#38bdf8; }
+    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+    body { margin:0; padding:32px; background:var(--bg); color:var(--text); max-width:1360px; margin-inline:auto; }
+    h1 { margin:0 0 6px; font-size:1.75rem; font-weight:700; letter-spacing:-0.02em; }
+    h3 { font-size:1rem; font-weight:600; color:#e4e4e7; letter-spacing:-0.01em; }
+    .sub { color:var(--muted); margin-bottom:28px; font-size:0.88rem; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:24px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; transition:border-color .2s ease; }
+    .card:hover { border-color:#363b45; }
+    .kpi-label { color:var(--muted); font-size:0.78rem; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px; }
+    .kpi-val { font-size:1.55rem; font-weight:700; letter-spacing:-0.02em; }
+    .pos { color:var(--green); } .neg { color:var(--red); }
+    .charts { display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:16px; margin-bottom:24px; }
+    .btn-group { display:flex; gap:8px; margin-bottom:12px; }
+    .btn { background:#1c1f24; color:var(--muted); border:1px solid var(--border); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.8rem; font-weight:600; }
+    .btn.active, .btn:hover { background:#272b33; color:var(--text); border-color:#3b4252; }
+    table { width:100%; border-collapse:collapse; font-size:0.88rem; }
+    th, td { padding:12px 14px; text-align:left; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-weight:600; font-size:0.78rem; text-transform:uppercase; letter-spacing:0.04em; }
+    tr:last-child td { border-bottom:none; }
+    tr:hover td { background:rgba(255,255,255,0.02); }
+    code { background:#1c1f24; padding:2px 6px; border-radius:6px; font-size:0.82rem; color:#cbd5e1; }
+  </style>
+</head>
+<body>
+  <h1>Suivi Portefeuille Trade Republic</h1>
+  <div class="sub">Mis à jour le 2026-12-07 • Taux EUR/USD : 1.0867</div>
+
+  <div class="grid">
+    <div class="card"><div class="kpi-label">Apports personnels</div><div class="kpi-val">338.35 €</div><div style="color:var(--green);font-size:0.75rem;margin-top:4px">+ 45.00 € bonus parrainage</div></div>
+    <div class="card"><div class="kpi-label">Valeur actuelle</div><div class="kpi-val">342.00 €</div></div>
+    <div class="card"><div class="kpi-label">Plus-value boursière</div><div class="kpi-val neg">-15.12 €</div></div>
+    <div class="card"><div class="kpi-label">Gain vs apports perso (avec bonus)</div><div class="kpi-val pos">+3.65 €</div></div>
+    <div class="card"><div class="kpi-label">Gain net après impôt</div><div class="kpi-val neg">-15.12 €</div></div>
+    <div class="card"><div class="kpi-label">Projection 1 an (neutre)</div><div class="kpi-val" style="color:var(--blue)">1030.68 €</div></div>
+  </div>
+
+  <div class="charts">
+    <div class="card"><h3 style="margin-top:0">Répartition du portefeuille</h3><canvas id="allocChart"></canvas></div>
+    <div class="card">
+      <h3 style="margin-top:0">Évolution réelle (sans projections)</h3>
+      <div class="btn-group">
+        <button class="btn active" onclick="setPeriod('all', this)">Depuis le début</button>
+        <button class="btn" onclick="setPeriod('1m', this)">1 mois</button>
+        <button class="btn" onclick="setPeriod('1d', this)">1 jour</button>
+      </div>
+      <canvas id="histChart"></canvas>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px">
+      <h3 style="margin:0">Projections (+1 mois / +1 an)</h3>
+      <div style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--muted)">
+        <label for="dcaInput">Apport mensuel (€) :</label>
+        <input id="dcaInput" type="number" min="0" step="5" value="55" oninput="updateDca(this.value)" style="width:80px;background:#1c1f24;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:5px 8px;font-weight:600" />
+        <button class="btn" onclick="setDca(55)">55 €</button>
+        <button class="btn" onclick="setDca(100)">100 €</button>
+        <button class="btn" onclick="setDca(200)">200 €</button>
+      </div>
+    </div>
+    <canvas id="projChart" style="max-height:300px"></canvas>
+  </div>
+
+  <div class="card" style="margin-bottom:24px">
+    <h3 style="margin-top:0">Projections & Gains estimés (<span id="dcaLabel">55</span> €/mois)</h3>
+    <table>
+      <thead><tr><th>Horizon</th><th>Capital investi</th><th>Prudent</th><th>Neutre</th><th>Optimiste</th><th>Gain estimé (Neutre)</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Dans 1 mois</strong></td><td id="c1m">412.12 €</td><td id="p1m_p">394.81 €</td><td id="p1m_n">398.25 €</td><td id="p1m_o">401.68 €</td><td id="g1m" class="neg">-13.87 €</td></tr>
+        <tr><td><strong>Dans 1 an</strong></td><td id="c1y">1017.12 €</td><td id="p1y_p">953.99 €</td><td id="p1y_n">1030.68 €</td><td id="p1y_o">1114.59 €</td><td id="g1y" class="pos">+13.56 €</td></tr>
+        <tr><td><strong>Dans 2 ans</strong></td><td id="c2y">1677.12 €</td><td id="p2y_p">1520.68 €</td><td id="p2y_n">1750.13 €</td><td id="p2y_o">2024.05 €</td><td id="g2y" class="pos">+73.01 €</td></tr>
+        <tr><td><strong>Dans 5 ans</strong></td><td id="c5y">3657.12 €</td><td id="p5y_p">2981.31 €</td><td id="p5y_n">4107.11 €</td><td id="p5y_o">5838.32 €</td><td id="g5y" class="pos">+449.99 €</td></tr>
+        <tr><td><strong>Dans 10 ans</strong></td><td id="c10y">6957.12 €</td><td id="p10y_p">4778.21 €</td><td id="p10y_n">8791.75 €</td><td id="p10y_o">18261.47 €</td><td id="g10y" class="pos">+1834.63 €</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="charts">
+    <div class="card">
+      <h3 style="margin-top:0">Exposition Enveloppe & Devises</h3>
+      <p style="margin:6px 0;color:var(--muted)">CTO : <strong style="color:var(--text)">72.8 %</strong> &nbsp;|&nbsp; PEA : <strong style="color:var(--text)">27.2 %</strong></p>
+      <p style="margin:6px 0;color:var(--muted)">EUR : <strong style="color:var(--text)">37.5 %</strong> &nbsp;|&nbsp; USD : <strong style="color:var(--text)">62.5 %</strong></p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Concentration & Risque</h3>
+      <p style="margin:6px 0;color:var(--muted)">Plus grosse ligne : <strong style="color:#f59e0b">Quantinuum (43.9 %)</strong></p>
+      <p style="margin:6px 0;color:var(--muted)">⚠️ Concentration élevée (&gt; 30 % sur un seul actif)</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px">
+    <h3 style="margin-top:0">Pistes d'optimisation & Actifs complémentaires <span style="color:var(--muted);font-size:0.78rem;font-weight:400">(à titre informatif, hors conseil financier)</span></h3>
+    <ul style="margin:8px 0 0;padding-left:18px;color:var(--muted);line-height:1.6;font-size:0.88rem">
+      <li><strong style="color:var(--text)">Prioriser le PEA (27.2 % actuellement)</strong> : privilégier des ETF éligibles PEA plutôt que le CTO pour réduire l'impôt à 17,2 % après 5 ans (vs 30 % sur CTO).</li>
+      <li><strong style="color:var(--text)">ETF S&amp;P 500 PEA (ex. BNP Paribas Easy S&amp;P 500 / Amundi PEA S&amp;P 500)</strong> : pour capter la croissance US avec la fiscalité du PEA.</li>
+      <li><strong style="color:var(--text)">ETF Marchés Émergents PEA (ex. Amundi PEA MSCI Emerging Markets)</strong> : pour diversifier hors US/Europe (Asie, Inde, Taïwan).</li>
+      <li><strong style="color:var(--text)">Valeur défensive PEA (ex. Air Liquide)</strong> : pour amortir la volatilité de NVIDIA et Quantinuum.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">Détail des positions</h3>
+    <table>
+      <thead><tr><th>Compte</th><th>Actif</th><th>ISIN</th><th>Quantité</th><th>Coût net</th><th>Valeur</th><th>Plus-value</th><th>Perf.</th></tr></thead>
+      <tbody>
+        <tr><td>CTO</td><td>MSCI World Swap PEA EUR (Acc)</td><td><code>IE0002XZSHO1</code></td><td>2.1673</td><td>15.00 €</td><td>15.18 €</td><td class='pos'>+0.18 €</td><td class='pos'>+1.2 %</td></tr><tr><td>CTO</td><td>MSCI Emerging Markets USD (Acc)</td><td><code>IE000KCS7J59</code></td><td>0.6167</td><td>10.00 €</td><td>10.00 €</td><td class='pos'>+0.00 €</td><td class='pos'>+0.0 %</td></tr><tr><td>CTO</td><td>Core MSCI World USD (Acc)</td><td><code>IE00B4L5Y983</code></td><td>0.0790</td><td>10.00 €</td><td>10.00 €</td><td class='pos'>+0.00 €</td><td class='pos'>+0.0 %</td></tr><tr><td>CTO</td><td>Apple</td><td><code>US0378331005</code></td><td>0.0817</td><td>25.24 €</td><td>26.06 €</td><td class='pos'>+0.82 €</td><td class='pos'>+3.2 %</td></tr><tr><td>CTO</td><td>NVIDIA</td><td><code>US67066G1040</code></td><td>0.3146</td><td>55.00 €</td><td>37.76 €</td><td class='neg'>-17.24 €</td><td class='neg'>-31.3 %</td></tr><tr><td>CTO</td><td>Quantinuum</td><td><code>US74768A1043</code></td><td>2.9042</td><td>150.00 €</td><td>150.00 €</td><td class='pos'>+0.00 €</td><td class='pos'>+0.0 %</td></tr><tr><td>PEA</td><td>Stoxx Europe 600 EUR (acc)</td><td><code>FR0011550193</code></td><td>3.0000</td><td>63.68 €</td><td>65.00 €</td><td class='pos'>+1.32 €</td><td class='pos'>+2.1 %</td></tr><tr><td>PEA</td><td>MSCI World Swap PEA EUR (Acc)</td><td><code>IE0002XZSHO1</code></td><td>4.0000</td><td>28.20 €</td><td>28.01 €</td><td class='neg'>-0.19 €</td><td class='neg'>-0.7 %</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const positions = [{"account": "CTO", "name": "MSCI World Swap PEA EUR (Acc)", "isin": "IE0002XZSHO1", "qty": 2.167316, "cost": 15.0, "val": 15.175546317829133, "gain": 0.17554631782913255, "pct": 1.1703087855275502, "ccy": "EUR"}, {"account": "CTO", "name": "MSCI Emerging Markets USD (Acc)", "isin": "IE000KCS7J59", "qty": 0.616674, "cost": 10.0, "val": 10.0, "gain": 0.0, "pct": 0.0, "ccy": "EUR"}, {"account": "CTO", "name": "Core MSCI World USD (Acc)", "isin": "IE00B4L5Y983", "qty": 0.078957, "cost": 10.0, "val": 10.0, "gain": 0.0, "pct": 0.0, "ccy": "EUR"}, {"account": "CTO", "name": "Apple", "isin": "US0378331005", "qty": 0.081739, "cost": 25.240000000000002, "val": 26.057148700241584, "gain": 0.8171487002415816, "pct": 3.2375146602281357, "ccy": "USD"}, {"account": "CTO", "name": "NVIDIA", "isin": "US67066G1040", "qty": 0.314597, "cost": 55.0, "val": 37.762685181354115, "gain": -17.237314818645885, "pct": -31.340572397537976, "ccy": "USD"}, {"account": "CTO", "name": "Quantinuum", "isin": "US74768A1043", "qty": 2.904162, "cost": 150.0, "val": 150.0, "gain": 0.0, "pct": 0.0, "ccy": "USD"}, {"account": "PEA", "name": "Stoxx Europe 600 EUR (acc)", "isin": "FR0011550193", "qty": 3.0, "cost": 63.68, "val": 64.99500274658203, "gain": 1.3150027465820315, "pct": 2.065016875913994, "ccy": "EUR"}, {"account": "PEA", "name": "MSCI World Swap PEA EUR (Acc)", "isin": "IE0002XZSHO1", "qty": 4.0, "cost": 28.2, "val": 28.007999420166016, "gain": -0.19200057983398366, "pct": -0.6808531199786655, "ccy": "EUR"}];
+    const historyData = [{"date": "2026-08-26", "total_val": 41.36, "total_cost": 101.0}, {"date": "2026-08-27", "total_val": 42.02, "total_cost": 101.0}, {"date": "2026-08-28", "total_val": 41.61, "total_cost": 101.0}, {"date": "2026-08-29", "total_val": 41.61, "total_cost": 101.0}, {"date": "2026-08-30", "total_val": 41.61, "total_cost": 101.0}, {"date": "2026-08-31", "total_val": 41.72, "total_cost": 101.0}, {"date": "2026-09-01", "total_val": 41.42, "total_cost": 101.0}, {"date": "2026-09-02", "total_val": 78.3, "total_cost": 101.0}, {"date": "2026-09-03", "total_val": 89.42, "total_cost": 101.0}, {"date": "2026-09-04", "total_val": 89.04, "total_cost": 101.0}, {"date": "2026-09-05", "total_val": 89.04, "total_cost": 101.0}, {"date": "2026-09-06", "total_val": 89.04, "total_cost": 101.0}, {"date": "2026-09-07", "total_val": 89.03, "total_cost": 101.0}, {"date": "2026-09-08", "total_val": 68.01, "total_cost": 101.0}, {"date": "2026-09-09", "total_val": 67.47, "total_cost": 101.0}, {"date": "2026-09-10", "total_val": 66.98, "total_cost": 101.0}, {"date": "2026-09-11", "total_val": 67.23, "total_cost": 101.0}, {"date": "2026-09-12", "total_val": 67.23, "total_cost": 101.0}, {"date": "2026-09-13", "total_val": 67.23, "total_cost": 101.0}, {"date": "2026-09-14", "total_val": 66.75, "total_cost": 101.0}, {"date": "2026-09-15", "total_val": 66.64, "total_cost": 101.0}, {"date": "2026-09-16", "total_val": 80.77, "total_cost": 101.0}, {"date": "2026-09-17", "total_val": 81.45, "total_cost": 101.0}, {"date": "2026-09-18", "total_val": 81.29, "total_cost": 101.0}, {"date": "2026-09-19", "total_val": 81.29, "total_cost": 101.0}, {"date": "2026-09-20", "total_val": 81.29, "total_cost": 101.0}, {"date": "2026-09-21", "total_val": 82.13, "total_cost": 101.0}, {"date": "2026-09-22", "total_val": 82.4, "total_cost": 101.0}, {"date": "2026-09-23", "total_val": 82.08, "total_cost": 101.0}, {"date": "2026-09-24", "total_val": 81.75, "total_cost": 101.0}, {"date": "2026-09-25", "total_val": 81.98, "total_cost": 101.0}, {"date": "2026-09-26", "total_val": 81.98, "total_cost": 101.0}, {"date": "2026-09-27", "total_val": 81.98, "total_cost": 101.0}, {"date": "2026-09-28", "total_val": 82.09, "total_cost": 101.0}, {"date": "2026-09-29", "total_val": 82.01, "total_cost": 101.0}, {"date": "2026-09-30", "total_val": 82.07, "total_cost": 101.0}, {"date": "2026-10-01", "total_val": 81.86, "total_cost": 121.2}, {"date": "2026-10-02", "total_val": 118.64, "total_cost": 121.2}, {"date": "2026-10-03", "total_val": 118.64, "total_cost": 121.2}, {"date": "2026-10-04", "total_val": 118.64, "total_cost": 121.2}, {"date": "2026-10-05", "total_val": 119.6, "total_cost": 121.2}, {"date": "2026-10-06", "total_val": 120.0, "total_cost": 121.2}, {"date": "2026-10-07", "total_val": 119.27, "total_cost": 121.2}, {"date": "2026-10-08", "total_val": 118.03, "total_cost": 121.2}, {"date": "2026-10-09", "total_val": 118.47, "total_cost": 121.2}, {"date": "2026-10-10", "total_val": 118.47, "total_cost": 121.2}, {"date": "2026-10-11", "total_val": 118.47, "total_cost": 121.2}, {"date": "2026-10-12", "total_val": 118.52, "total_cost": 121.2}, {"date": "2026-10-13", "total_val": 118.6, "total_cost": 121.2}, {"date": "2026-10-14", "total_val": 117.96, "total_cost": 121.2}, {"date": "2026-10-15", "total_val": 117.36, "total_cost": 121.2}, {"date": "2026-10-16", "total_val": 131.59, "total_cost": 121.2}, {"date": "2026-10-17", "total_val": 131.59, "total_cost": 121.2}, {"date": "2026-10-18", "total_val": 131.59, "total_cost": 121.2}, {"date": "2026-10-19", "total_val": 131.64, "total_cost": 121.2}, {"date": "2026-10-20", "total_val": 131.43, "total_cost": 121.2}, {"date": "2026-10-21", "total_val": 132.75, "total_cost": 121.2}, {"date": "2026-10-22", "total_val": 130.71, "total_cost": 121.2}, {"date": "2026-10-23", "total_val": 130.42, "total_cost": 121.2}, {"date": "2026-10-24", "total_val": 130.42, "total_cost": 121.2}, {"date": "2026-10-25", "total_val": 130.42, "total_cost": 121.2}, {"date": "2026-10-26", "total_val": 131.54, "total_cost": 121.2}, {"date": "2026-10-27", "total_val": 132.32, "total_cost": 121.2}, {"date": "2026-10-28", "total_val": 132.14, "total_cost": 121.2}, {"date": "2026-10-29", "total_val": 132.19, "total_cost": 121.2}, {"date": "2026-10-30", "total_val": 130.33, "total_cost": 121.2}, {"date": "2026-10-31", "total_val": 130.33, "total_cost": 121.2}, {"date": "2026-11-01", "total_val": 130.33, "total_cost": 131.3}, {"date": "2026-11-02", "total_val": 145.27, "total_cost": 131.3}, {"date": "2026-11-03", "total_val": 145.55, "total_cost": 131.3}, {"date": "2026-11-04", "total_val": 145.68, "total_cost": 131.3}, {"date": "2026-11-05", "total_val": 141.03, "total_cost": 131.3}, {"date": "2026-11-06", "total_val": 167.12, "total_cost": 131.3}, {"date": "2026-11-07", "total_val": 167.12, "total_cost": 131.3}, {"date": "2026-11-08", "total_val": 167.12, "total_cost": 131.3}, {"date": "2026-11-09", "total_val": 167.15, "total_cost": 131.3}, {"date": "2026-11-10", "total_val": 165.32, "total_cost": 131.3}, {"date": "2026-11-11", "total_val": 167.87, "total_cost": 131.3}, {"date": "2026-11-12", "total_val": 166.65, "total_cost": 131.3}, {"date": "2026-11-13", "total_val": 165.78, "total_cost": 131.3}, {"date": "2026-11-14", "total_val": 165.78, "total_cost": 131.3}, {"date": "2026-11-15", "total_val": 165.78, "total_cost": 131.3}, {"date": "2026-11-16", "total_val": 163.96, "total_cost": 131.3}, {"date": "2026-11-17", "total_val": 162.02, "total_cost": 131.3}, {"date": "2026-11-18", "total_val": 160.75, "total_cost": 131.3}, {"date": "2026-11-19", "total_val": 159.06, "total_cost": 131.3}, {"date": "2026-11-20", "total_val": 152.47, "total_cost": 131.3}, {"date": "2026-11-21", "total_val": 152.47, "total_cost": 131.3}, {"date": "2026-11-22", "total_val": 152.47, "total_cost": 131.3}, {"date": "2026-11-23", "total_val": 162.68, "total_cost": 131.3}, {"date": "2026-11-24", "total_val": 160.17, "total_cost": 131.3}, {"date": "2026-11-25", "total_val": 157.91, "total_cost": 131.3}, {"date": "2026-11-26", "total_val": 159.83, "total_cost": 131.3}, {"date": "2026-11-27", "total_val": 161.18, "total_cost": 131.3}, {"date": "2026-11-28", "total_val": 161.18, "total_cost": 131.3}, {"date": "2026-11-29", "total_val": 161.18, "total_cost": 131.3}, {"date": "2026-11-30", "total_val": 161.71, "total_cost": 186.85}, {"date": "2026-12-01", "total_val": 163.07, "total_cost": 186.85}, {"date": "2026-12-02", "total_val": 199.53, "total_cost": 186.85}, {"date": "2026-12-03", "total_val": 349.06, "total_cost": 338.35}, {"date": "2026-12-04", "total_val": 345.22, "total_cost": 338.35}, {"date": "2026-12-05", "total_val": 345.22, "total_cost": 338.35}, {"date": "2026-12-06", "total_val": 345.22, "total_cost": 338.35}, {"date": "2026-12-07", "total_val": 342.0, "total_cost": 338.35}];
+    new Chart(document.getElementById('allocChart'), {
+      type: 'doughnut',
+      data: {
+        labels: positions.map(p => p.name + ' (' + p.account + ')'),
+        datasets: [{ data: positions.map(p => Number(p.val.toFixed(2))), backgroundColor: ['#38bdf8','#22c55e','#a855f7','#f59e0b','#ec4899','#64748b'] }]
+      },
+      options: { plugins: { legend: { labels: { color: '#f8fafc' } } } }
+    });
+    const histLabels = historyData.map(h => h.date);
+    const histVals = historyData.map(h => h.total_val);
+    const histCosts = historyData.map(h => h.total_cost ?? 357.12);
+    const histChart = new Chart(document.getElementById('histChart'), {
+      type: 'line',
+      data: {
+        labels: histLabels,
+        datasets: [
+          { label: 'Valeur (€)', data: histVals, borderColor: '#38bdf8', borderWidth: 3, pointRadius: 1, fill: { target: 1, above: 'rgba(16, 185, 129, 0.42)', below: 'rgba(239, 68, 68, 0.42)' }, tension: 0.25 },
+          { label: 'Capital injecté (€)', data: histCosts, borderColor: '#e4e4e7', borderWidth: 2.5, pointRadius: 0, borderDash: [6, 4], fill: false, tension: 0.1 }
+        ]
+      },
+      options: { plugins: { legend: { labels: { color: '#f8fafc' } } }, scales: { x: { ticks: { color: '#94a3b8', maxTicksLimit: 8 } }, y: { ticks: { color: '#94a3b8' } } } }
+    });
+    function setPeriod(p, btn) {
+      document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const n = historyData.length;
+      const slice = p === '1d' ? historyData.slice(Math.max(0, n - 2)) : p === '1m' ? historyData.slice(Math.max(0, n - 30)) : historyData;
+      histChart.data.labels = slice.map(h => h.date);
+      histChart.data.datasets[0].data = slice.map(h => h.total_val);
+      histChart.data.datasets[1].data = slice.map(h => h.total_cost ?? 357.12);
+      histChart.update();
+    }
+    const valueLabelsPlugin = {
+      id: 'valueLabels',
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        const meta = chart.getDatasetMeta(0);
+        ctx.save();
+        ctx.font = '600 11px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#f4f4f5';
+        ctx.textAlign = 'center';
+        meta.data.forEach((pt, i) => {
+          const v = chart.data.datasets[0].data[i];
+          ctx.fillText(Number(v).toFixed(0) + ' €', pt.x, pt.y - 10);
+        });
+        ctx.restore();
+      }
+    };
+    const projChart = new Chart(document.getElementById('projChart'), {
+      type: 'line',
+      data: {
+        labels: ['Aujourd\'hui', '+1 mois', '+1 an (prudent)', '+1 an (neutre)', '+1 an (optimiste)'],
+        datasets: [
+          {
+            label: 'Valeur (€)',
+            data: [342.00, 398.25, 953.99, 1030.68, 1114.59],
+            borderColor: '#38bdf8',
+            borderWidth: 3,
+            pointRadius: 4,
+            fill: { target: 1, above: 'rgba(16, 185, 129, 0.42)', below: 'rgba(239, 68, 68, 0.42)' },
+            tension: 0.25
+          },
+          {
+            label: 'Capital injecté (€)',
+            data: [357.12, 412.12, 1017.12, 1017.12, 1017.12],
+            borderColor: '#e4e4e7',
+            borderWidth: 2.5,
+            pointRadius: 0,
+            borderDash: [6, 4],
+            fill: false,
+            tension: 0.1
+          }
+        ]
+      },
+      plugins: [valueLabelsPlugin],
+      options: {
+        layout: { padding: { top: 22 } },
+        plugins: { legend: { labels: { color: '#f8fafc' } } },
+        scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } }
+      }
+    });
+    function projDca(val, annR, months, dca) {
+      const rm = annR / 12;
+      for (let i = 0; i < months; i++) val = val * (1 + rm) + dca;
+      return val;
+    }
+    function setDca(v) { document.getElementById('dcaInput').value = v; updateDca(v); }
+    function updateDca(raw) {
+      const dca = Math.max(0, Number(raw) || 0);
+      const val0 = 342.00, cost0 = 357.12;
+      const r = 0.043782, vol = 0.120428;
+      const horizons = [
+        ['1m', 1], ['1y', 12], ['2y', 24], ['5y', 60], ['10y', 120]
+      ];
+      horizons.forEach(([id, m]) => {
+        const p = projDca(val0, Math.max(-0.4, r - vol), m, dca);
+        const n = projDca(val0, r, m, dca);
+        const o = projDca(val0, r + vol, m, dca);
+        const c = cost0 + m * dca;
+        const g = n - c;
+        document.getElementById('c' + id).textContent = c.toFixed(2) + ' €';
+        document.getElementById('p' + id + '_p').textContent = p.toFixed(2) + ' €';
+        document.getElementById('p' + id + '_n').textContent = n.toFixed(2) + ' €';
+        document.getElementById('p' + id + '_o').textContent = o.toFixed(2) + ' €';
+        const gEl = document.getElementById('g' + id);
+        gEl.textContent = (g >= 0 ? '+' : '') + g.toFixed(2) + ' €';
+        gEl.className = g >= 0 ? 'pos' : 'neg';
+      });
+      const mN = projDca(val0, r, 1, dca), yP = projDca(val0, Math.max(-0.4, r - vol), 12, dca), yN = projDca(val0, r, 12, dca), yO = projDca(val0, r + vol, 12, dca);
+      const c1m = cost0 + dca, c1y = cost0 + 12 * dca;
+      projChart.data.datasets[0].data = [val0, mN, yP, yN, yO];
+      projChart.data.datasets[1].data = [cost0, c1m, c1y, c1y, c1y];
+      projChart.update();
+    }
+  </script>
+</body>
+</html>
