@@ -15,12 +15,16 @@ ANALYSES_DIR = os.path.join(BASE_DIR, "analyses")
 
 ISIN_TO_TICKER = {
     "IE0002XZSHO1": ("WPEA.PA", "EUR"),
-    "IE000KCS7J59": ("IS3N.DE", "EUR"),
+    "IE000KCS7J59": ("H4Z3.DE", "EUR"),
     "IE00B4L5Y983": ("EUNL.DE", "EUR"),
     "FR0011550193": ("ETZ.PA", "EUR"),
     "US0378331005": ("AAPL", "USD"),
     "US67066G1040": ("NVDA", "USD"),
     "US2546871060": ("DIS", "USD"),
+}
+
+MANUAL_VALUES = {
+    "US74768A1043": 136.0,  # Quantinuum (non coté, valeur Trade Republic)
 }
 
 
@@ -450,9 +454,18 @@ def main():
             pct = (gain / cost * 100.0) if cost > 0 else 0.0
             pos_list.append({"account": acc_label, "name": pos["name"], "isin": isin, "qty": qty, "cost": cost, "val": val, "gain": gain, "pct": pct, "ccy": mapping[1]})
         else:
-            total_val += cost
-            lines.append(f"| {acc_label} | {pos['name']} | `{isin}` | {qty:.6f} | {cost:.2f} € | N/D (non coté / privé) | N/D |")
-            pos_list.append({"account": acc_label, "name": pos["name"], "isin": isin, "qty": qty, "cost": cost, "val": cost, "gain": 0.0, "pct": 0.0, "ccy": "USD" if isin.startswith("US") else "EUR"})
+            val = MANUAL_VALUES.get(isin, cost)
+            gain = val - cost
+            total_val += val
+            if acc_label == "CTO":
+                cto_gain += gain
+            else:
+                pea_gain += gain
+            val_label = f"{val:.2f} € (manuel)" if isin in MANUAL_VALUES else "N/D (non coté / privé)"
+            gain_label = f"{gain:+.2f} €" if isin in MANUAL_VALUES else "N/D"
+            lines.append(f"| {acc_label} | {pos['name']} | `{isin}` | {qty:.6f} | {cost:.2f} € | {val_label} | {gain_label} |")
+            pct = (gain / cost * 100.0) if cost > 0 else 0.0
+            pos_list.append({"account": acc_label, "name": pos["name"], "isin": isin, "qty": qty, "cost": cost, "val": val, "gain": gain, "pct": pct, "ccy": "USD" if isin.startswith("US") else "EUR"})
 
     gross_gain = total_val - total_cost
     cto_tax = max(0.0, cto_gain) * 0.30
