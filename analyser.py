@@ -15,6 +15,8 @@ ANALYSES_DIR = os.path.join(BASE_DIR, "analyses")
 
 ISIN_TO_TICKER = {
     "IE0002XZSHO1": ("WPEA.PA", "EUR"),
+    "IE000KCS7J59": ("IS3N.DE", "EUR"),
+    "IE00B4L5Y983": ("EUNL.DE", "EUR"),
     "FR0011550193": ("ETZ.PA", "EUR"),
     "US0378331005": ("AAPL", "USD"),
     "US67066G1040": ("NVDA", "USD"),
@@ -40,7 +42,7 @@ def get_asset_stats(ticker: str, ccy: str, eurusd: float):
         if hist.empty:
             return None
         closes = hist["Close"].dropna()
-        last_price = float(closes.iloc[-1])
+        last_price = float(t.fast_info.get("lastPrice") or closes.iloc[-1])
         price_eur = last_price / eurusd if ccy == "USD" else last_price
         rets = closes.pct_change().dropna()
         if len(rets) > 10:
